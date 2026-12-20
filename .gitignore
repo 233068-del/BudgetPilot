@@ -1,0 +1,26 @@
+# Streamlit secrets / API keys
+.streamlit/secrets.toml
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# VS Code settings
+.vscode/
+
+# Virtual environments
+venv/
+.venv/
+env/
+.venv_test/
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+
+# Local SpendWise database
+spendwise.db
+
+.env
+*.sqlite3*
+__pycache__/

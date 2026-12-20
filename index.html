@@ -1,0 +1,176 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>BudgetPilot · Student finance</title>
+<style>
+*{box-sizing:border-box}body{--bg:#f5f6f1;--paper:white;--ink:#183932;--mute:#57716b;--line:#dde5de;--mint:#d9f5e7;background:var(--bg);color:var(--ink);margin:auto;max-width:1170px;padding:26px;font:15px/1.55 system-ui}
+.dark{--bg:#101f1c;--paper:#192d28;--ink:#ebfff8;--mute:#bad1ca;--line:#365047;--mint:#235447;color-scheme:dark}
+header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.spread{justify-content:space-between}header{padding-bottom:20px}strong{font-size:23px;letter-spacing:-1px}i{display:inline-block;background:#00795f;color:white;border-radius:12px;padding:3px 11px;margin-right:8px}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);padding:10px 14px;border-radius:12px;max-width:100%}button{cursor:pointer;font-weight:600;transition:.18s}button:hover{transform:translateY(-2px);border-color:#20a785}nav{gap:3px;border-bottom:1px solid var(--line);padding-bottom:14px}nav button{background:none;border:0;color:var(--mute)}.active,.tag{background:var(--mint);color:var(--ink)}.primary{background:#00765b;color:white;border-color:transparent}
+h1{font-size:clamp(27px,4vw,39px);letter-spacing:-1.6px;margin:22px 0 14px}h2{font-size:18px;margin:0 0 13px}small,label{color:var(--mute);font-size:14px}article,dialog{background:var(--paper);border:1px solid var(--line);border-radius:23px;padding:23px;margin-bottom:16px;box-shadow:0 5px 18px #172d2105;min-width:0;overflow-wrap:anywhere}dialog{color:inherit;width:min(540px,94vw);margin:auto}dialog::backdrop{background:#09241c88}
+.grid,.stats{display:grid;gap:16px;grid-template-columns:1.2fr 1fr}.stats{grid-template-columns:repeat(4,1fr)}.stats article:first-child{background:#114c40;color:white;border:0}.stats article:first-child small{color:#bbefda}b.value{display:block;font-size:clamp(19px,2.2vw,29px);letter-spacing:-.8px;margin:8px 0}.line{border-top:1px solid var(--line);padding:12px 0}.tag{padding:9px 13px;border-radius:11px;margin:6px 0}progress{width:100%;accent-color:#079473}form{display:flex;flex-wrap:wrap;align-items:end;gap:10px}label{flex:1;min-width:120px}label>*{width:100%;display:block;color:var(--ink)}textarea{width:100%;resize:vertical}#notice{position:sticky;top:8px;z-index:5;background:var(--ink);color:var(--paper);border-radius:12px}#notice:not(:empty){padding:11px}main{animation:show .3s}@keyframes show{from{opacity:.5}}@media(max-width:780px){.grid{display:block}.stats{grid-template-columns:1fr 1fr;gap:8px}body{padding:14px}article{padding:15px}nav button{padding:8px}}
+</style>
+<script src="/charts.js"></script><div id=notice role=status></div><main id=root></main><dialog id=review aria-label="Confirm changes"></dialog>
+<script>
+const $=id=>document.getElementById(id), esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
+let pendingPrompt='',data,s,t,b,page='Overview',busy=false,rec,historyRows=[],lastPlan
+const cats=['Food','Transport','Study','Shopping','Rent','Health','Other'],pages=['Overview','AI agent','Expenses','Budgets','Survival','What-if','Insights','Settings']
+const fmt=n=>(n/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),money=n=>s.currency+' '+fmt(n)
+const btn=(title,fn,cls='')=>`<button type=button class="${cls}" onclick="${fn}">${title}</button>`,go=p=>{cancelAudio();page=p;render()},jump=p=>btn(p,"go('"+p+"')",p===page?'active':'')
+const card=(title,html)=>'<article><h2>'+title+'</h2>'+html+'</article>',row=(a,c)=>'<div class="row spread line"><span>'+a+'</span><b>'+c+'</b></div>'
+const field=(title,k,v='',type='text',extra='')=>`<label>${title}<input required name="${k}" type="${type}" value="${esc(v)}" ${extra}></label>`
+const num=(title,k='amount',v='')=>field(title,k,v,'number','min=0 step=0.01'),sel=(title,k,list,v)=>`<label>${title}<select name="${k}">${list.map(x=>'<option '+(x===v?'selected':'')+'>'+x+'</option>').join('')}</select></label>`
+const form=(tool,fields,title)=>`<form onsubmit="submitTool(event,'${tool}')">${fields}<button class=primary>${title}</button></form>`
+function submitTool(e,tool){
+ e.preventDefault();let a=Object.fromEntries(new FormData(e.target))
+ for(let k of ['id','days','percent'])if(k in a)a[k]=Number(a[k])
+ if(a.cash==='')delete a.cash
+ if(tool==='profile')for(let k of ['alerts','voice'])a[k]=a[k]==='On'
+ manual(tool,a)
+}
+function manual(tool,args){return api('manual',{tool,args})}
+async function api(op,extra={}){
+ if(busy||rec&&op==='agent')return
+ busy=true;$('notice').textContent=op==='agent'?'Checking your request with Gemini…':'Working…'
+ try{
+ let r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Pilot':'1'},body:JSON.stringify({op,version:data?.version,token:crypto.randomUUID(),...extra})})
+ let d=await r.json()
+ if(d.error)throw Error(d.error)
+ $('notice').textContent=''
+ if(op==='logout'){location.reload();return}
+ data=d
+ if(!d.signed){loginScreen();return}
+ s=d.state;t=d.summary;b=t.budget
+ if(d.status==='pending'){
+ if(extra.prompt)pendingPrompt=extra.prompt;
+ $('review').innerHTML='<h2>Review changes</h2>Preview only · '+s.currency+trace(d.trace)+btn('Cancel',"decide('reject')")+btn('Confirm & save',"decide('approve')",'primary')
+ $('review').showModal();return
+ }
+ $('review').close()
+ if(op==='reset'){historyRows=[];lastPlan=null}
+ if(d.status){
+ let message=d.status==='saved'?'Saved and verified':d.status==='rejected'?'Cancelled · no changes':'Checked'
+ let result=trace(d.trace);if(d.status==='saved')result='<div class=tag>Saved and verified</div>'+result
+ historyRows=historyRows.map(x=>x.replace(/<button[^>]*>Save this plan<\/button>/g,''));historyRows.unshift(card(esc(extra.prompt||pendingPrompt||message),result))
+ $('notice').textContent=message
+ pendingPrompt='';if(s.voice&&window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(message+'. '+(d.trace.at(-1)?.result?.after!=null?'Projected '+money(d.trace.at(-1).result.after):'Balance '+money(t.balance))))
+ }
+ render()
+ }catch(e){$('notice').textContent=e.message;if($('review').open)$('review').close()}finally{busy=false}
+}
+function decide(op){api(op,{token:data.token})}
+$('review').oncancel=e=>{e.preventDefault();decide('reject')}
+function trace(list){return list.map(({tool,args,result:r},i)=>{
+ let detail=Object.entries(args).map(([k,v])=>esc(k)+' '+esc(v)).join(' · ')
+ let html=r.after!=null?row('Free funds today',money(r.before))+`<progress aria-label='Current' max='${Math.max(1,r.before,r.after)}' value='${Math.max(0,r.before)}'></progress>`+row('Difference',money(r.change))+row('Projected free funds',money(r.after))+`<progress aria-label='Projected' max='${Math.max(1,r.before,r.after)}' value='${Math.max(0,r.after)}'></progress>`+row('New daily limit',money(r.daily))+row('Shortfall',money(r.shortfall)):
+ r.allocations?plan(r)+(tool==='survival'?(lastPlan=args,btn('Save this plan',"manual('save_plan',lastPlan)")):''):
+ Array.isArray(r)?rows(r):row('Balance',money(r.balance))+row('Remaining budget',money(r.remaining))+row('Daily limit',money(r.daily))+r.alerts.map(esc).join('<br>')
+ return '<p><b>'+ (i+1)+' · '+tool.replaceAll('_',' ')+'</b><br>'+detail+'</p>'+html
+}).join('')}
+function plan(r){return row('Cash',money(r.cash))+row('Reserved',money(r.reserved))+row('Shortfall',money(r.shortfall))+row('Daily · '+r.days+' days',money(r.daily))+Object.entries(r.allocations).map(([k,v])=>row(k,money(v))).join('')+row('Unassigned',money(r.unassigned))}
+function loginScreen(){$('root').innerHTML=`<div style="max-width:530px;margin:10vh auto"><strong><i>➤</i>BudgetPilot</strong><h1>Make your allowance last.</h1><article><h2>Student workspace</h2><form onsubmit="event.preventDefault();api(event.submitter.value,Object.fromEntries(new FormData(this)))">${field('Username','login')+field('Password · 10+ characters','password','','password')}<button class=primary value=login>Sign in</button><button value=register>Create account</button></form><hr><p>Explore with fictional student data.</p>${btn('Open student demo →',"api('demo')")}</article></div>`}
+function rows(items,edit=false){return items.map(e=>row(esc(e.name)+'<br><small>'+e.date+' · '+e.category+' · #'+e.id+'</small>',money(e.amount)+(edit?' '+btn('Edit','editor('+e.id+')')+btn('Delete',"manual('delete_expense',{id:"+e.id+"})"):''))).join('')||'No expenses yet.'}
+function editor(id){
+ let e=s.expenses.find(x=>x.id===id)||{}
+ $('editor').innerHTML=form(id?'update_expense':'add_expense',(id?'<input type=hidden name=id value='+id+'>':'')+field('Expense','name',e.name||'')+num(s.currency,'amount',id?e.amount/100:'')+sel('Category','category',cats,e.category)+field('Date','date',e.date||data.today,'date','max='+data.today),id?'Update #'+id:'Add expense')
+ if(id)$('editor').scrollIntoView()
+}
+function filterRows(){$('rows').innerHTML=rows(sorted().filter(e=>(!$('cat').value||e.category===$('cat').value)&&(e.name+' '+e.date).toLowerCase().includes($('query').value.toLowerCase())),true)}
+function sorted(){return [...s.expenses].sort((a,c)=>c.date.localeCompare(a.date)||c.id-a.id)}
+function meter(k,v,max){return row(k,fmt(v)+' / '+fmt(max))+'<progress aria-label="'+k+'" value="'+v+'" max="'+(max||1)+'"></progress>'}
+function chart(trend){
+ let o=trend?t.trend:t.categories,keys=Object.keys(o).sort(),values=keys.map(k=>o[k]/100)
+ if(!keys.length){$('plot').textContent='Add an expense to start your chart.';return}
+ Plotly.newPlot('plot',[trend?{type:'bar',x:keys,y:values,marker:{color:'#16a581'}}:{type:'pie',hole:.7,labels:keys,values,marker:{colors:['#08836d','#efb865','#6dcdb4','#9e91cd','#668fac','#de8671','#aaa']},textinfo:'none'}],{height:235,margin:{t:8,l:45,b:32,r:15},paper_bgcolor:'transparent',plot_bgcolor:'transparent',font:{color:getComputedStyle(document.body).color}},{responsive:true,displayModeBar:false})
+}
+function render(){
+ cancelAudio()
+ document.body.className=s.theme==='Dark'?'dark':''
+ let body='',alerts=t.alerts.map(x=>'<div class=tag>'+esc(x)+'</div>').join('')||'No active alerts.'
+ let stats='<div class=stats>'+[['Available balance',t.balance,'After savings'],['Monthly allowance',b.Allowance||0,'Remaining · '+fmt(t.remaining)],['Spent this month',t.spent,'Upcoming · '+fmt(b.Upcoming||0)],['Daily limit',t.daily,t.days+' days left']].map(([k,v,n])=>'<article><small>'+k+' · '+s.currency+'</small><b class=value>'+fmt(v)+'</b><small>'+n+'</small></article>').join('')+'</div>'
+ let graph=card(page==='Insights'?'Monthly spending · '+s.currency:'Where it went','<div id=plot></div>')
+ let limits=meter('Savings',b.Saved||0,b.Goal||0)+cats.filter(c=>c in b).map(c=>meter(c,t.categories[c]||0,b[c])).join('')
+ let recent=card('Recent expenses',rows(sorted().slice(0,5))+jump('Expenses'))
+ let result=historyRows[0]||'';if(page==='Survival'&&!result.includes('survival')&&!result.includes('save plan'))result='';if(page==='What-if'&&!result.includes('Projected free funds'))result=''
+ switch(page){
+ case 'Overview':body=stats+'<div class=grid><div>'+graph+recent+'</div><div>'+card('Monthly targets',limits+jump('Budgets'))+(s.alerts?card('Heads up',alerts):'')+card('Plan ahead',row('Free after commitments',money(t.free))+jump('Survival')+jump('What-if'))+'</div></div>';break
+ case 'Expenses':body=card('Record spending','<div id=editor></div>')+card('Ledger','<div class=row><input id=query aria-label=Search placeholder="Name or YYYY-MM" oninput=filterRows()><select aria-label=Category id=cat onchange=filterRows()><option value="">All categories</option>'+cats.map(x=>'<option>'+x+'</option>').join('')+'</select></div><div id=rows></div>');break
+ case 'Budgets':body=stats+card('Set monthly amounts',form('set_budget',sel('Item','item',['Allowance',...cats,'Upcoming','Goal','Saved'])+num(s.currency),'Review')+'<p>Upcoming covers unpaid essentials. Goal is your savings target. Saved is already set aside. Each entry replaces the current monthly amount.</p>')+card('Progress',limits);break
+ case 'Insights':{
+ let top=Object.entries(t.categories).sort((a,c)=>c[1]-a[1])
+ body=graph+card('This month',row('Change vs previous month',money(t.change))+top.map(([k,v])=>row(k,money(v))).join('')+(top.length?'Review '+top[0][0]+', your largest category. Try a reduction in What-if.':'')+alerts);break}
+ case 'Survival':body=card('Student Survival Mode','<p>Reserve upcoming bills and outstanding savings before splitting the rest across unused category limits. Estimates cover one set of current commitments.</p>'+form('survival',field('Days','days',t.days,'number','min=1 max=366')+'<label>Cash override<input name=cash type=number step=.01 min=0 placeholder="'+fmt(t.balance)+'"></label>'+num('Extra essentials · 0 if none','extra_essentials'),'Build plan'))+result+(s.plan?card('Saved estimate · '+s.plan.created,plan(s.plan)):'');break
+ case 'What-if':body=card('Test a purchase',form('what_if',num('Cost'),'Simulate'))+card('Reduce this month’s spending',form('reduce_spending',sel('Category','category',cats)+field('Percent','percent',20,'number','min=1 max=100'),'Compare'))+'<p>Scenarios leave the ledger unchanged. A shortfall means your planned reserves would be at risk.</p>'+result;break
+ case 'Settings':body=card('Profile',form('profile',field('Name','name',s.name)+sel('Display unit','currency',['PKR','USD','INR','GBP'],s.currency)+sel('Theme','theme',['Light','Dark'],s.theme)+sel('Speak replies','voice',['Off','On'],s.voice?'On':'Off')+sel('Home alerts','alerts',['Off','On'],s.alerts?'On':'Off'),'Save')+'<p>Currency changes labels only.</p>')+card('My data',btn('Export JSON','downloadData()')+(data.demo?btn('Reset demo',"if(confirm('Replace demo records?'))api('reset')"):''));break
+ case 'AI agent':body=card('Ask BudgetPilot',(data.ai?'Gemini · Review the transcript before sending.':'Gemini key missing. Manual tools are available.')+'<p><small>Your request and up to 30 recent expenses go to Google. Speak uses browser dictation. Record with Gemini sends up to 15 seconds of audio to Google for transcription and may use API quota. Windows + H also works in the text box.</small></p><textarea rows=3 id=promptBox aria-label="Command" placeholder="Add 600 for lunch and 300 for transport, then check my balance"></textarea><div class=row>'+btn('● Speak','listen()')+btn('Stop','stopAudio()')+btn('Record with Gemini','recordAudio()')+btn('Send request',"api('agent',{prompt:$('promptBox').value})",'primary')+'<span role=status id=mic></span></div>')+historyRows.join('');break
+ }
+ $('root').innerHTML='<header><strong><i>➤</i>BudgetPilot</strong><div>'+(data.demo?'Demo · ':'')+esc(s.name)+' '+btn('Sign out',"api('logout')")+'</div></header><nav>'+pages.map(jump).join('')+'</nav><div class="row spread"><h1>'+(page==='Overview'?'Hello, '+esc(s.name):page)+'</h1><small>'+t.month+' · '+s.currency+'</small>'+btn('+ Expense',"go('Expenses')",'primary')+'</div>'+body
+ if($('plot'))chart(page==='Insights')
+ if($('editor')){editor();filterRows()}
+}
+function downloadData(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='BudgetPilot.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+
+function voiceStatus(message,active=false){
+ const m=$('mic')
+ if(!m)return
+ m.textContent=message
+ for(const button of m.parentElement.querySelectorAll('button'))
+   button.disabled=button.textContent==='Stop'?!active:active
+}
+function cancelAudio(){
+ const current=rec
+ rec=null
+ current?.cancel?.()
+}
+function stopAudio(){rec?.stop?.()}
+function listen(){
+ if(rec||busy)return
+ let R=window.SpeechRecognition||window.webkitSpeechRecognition,box=$('promptBox')
+ if(!R){voiceStatus('Try Record with Gemini or Windows + H.');box.focus();return}
+ const r=new R()
+ let message='No speech detected. Retry or use Record with Gemini.'
+ let timer=setTimeout(()=>{if(rec===r){cancelAudio();voiceStatus('Recognition timed out. Try Record with Gemini.')}},18000)
+ rec=r
+ r.cancel=()=>{clearTimeout(timer);r.abort()}
+ r.lang='en-US'
+ voiceStatus('Requesting microphone…',true)
+ r.onstart=()=>{if(rec===r)voiceStatus('● Listening…',true)}
+ r.onresult=e=>{if(rec===r){box.value=e.results[0][0].transcript;message='Review the transcript, then send.'}}
+ r.onerror=e=>{message=e.error+' · Check microphone permissions or try Record with Gemini.'}
+ r.onend=()=>{clearTimeout(timer);if(rec===r){rec=null;voiceStatus(message)}}
+ try{r.start()}catch{clearTimeout(timer);rec=null;voiceStatus('Retry or type.')}
+}
+async function recordAudio(){
+ if(rec||busy)return
+ if(!data.ai||!window.MediaRecorder?.isTypeSupported('audio/webm')){
+   voiceStatus('Requires a Gemini key and WebM recording. Try Windows + H.');return
+ }
+ let stream,timer
+ const job={cancel:()=>{clearTimeout(timer);stream?.getTracks().forEach(t=>t.stop())}}
+ rec=job
+ job.stop=()=>{cancelAudio();voiceStatus('Cancelled.')}
+ voiceStatus('Allow microphone access…',true)
+ try{
+   stream=await navigator.mediaDevices.getUserMedia({audio:true})
+   if(rec!==job){job.cancel();return}
+   const recorder=new MediaRecorder(stream,{mimeType:'audio/webm',audioBitsPerSecond:64000})
+   const blob=await new Promise((resolve,reject)=>{
+     recorder.ondataavailable=e=>resolve(e.data)
+     recorder.onerror=reject
+     recorder.start()
+     job.stop=()=>{if(recorder.state==='recording')recorder.stop()}
+     timer=setTimeout(job.stop,15000)
+     voiceStatus('● Recording · press Stop when finished',true)
+   })
+   job.cancel()
+   if(rec!==job)return
+   voiceStatus('Transcribing…',true)
+   job.stop=()=>{cancelAudio();voiceStatus('Transcript discarded.')}
+   const response=await fetch('/transcribe',{method:'POST',headers:{'X-Pilot':'1'},body:blob})
+   const result=await response.json()
+   if(rec!==job)return
+   if(result.error){voiceStatus(result.error);return}
+   $('promptBox').value=result.text
+   voiceStatus('Review the transcript, then send.')
+ }catch{if(rec===job)voiceStatus('Check microphone access and network, then retry or type.')}
+ finally{job.cancel();if(rec===job)rec=null}
+}
+api('state')
+</script></html>
