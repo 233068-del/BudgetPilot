@@ -7,7 +7,7 @@ button,input,select,textarea{font:inherit;color:inherit;background:var(--paper);
 h1{font-size:clamp(27px,4vw,39px);letter-spacing:-1.6px;margin:22px 0 14px}h2{font-size:18px;margin:0 0 13px}small,label{color:var(--mute);font-size:14px}article,dialog{background:var(--paper);border:1px solid var(--line);border-radius:23px;padding:23px;margin-bottom:16px;box-shadow:0 5px 18px #172d2105;min-width:0;overflow-wrap:anywhere}dialog{color:inherit;width:min(540px,94vw);margin:auto}dialog::backdrop{background:#09241c88}
 .grid,.stats{display:grid;gap:16px;grid-template-columns:1.2fr 1fr}.stats{grid-template-columns:repeat(4,1fr)}.stats article:first-child{background:#114c40;color:white;border:0}.stats article:first-child small{color:#bbefda}b.value{display:block;font-size:clamp(19px,2.2vw,29px);letter-spacing:-.8px;margin:8px 0}.line{border-top:1px solid var(--line);padding:12px 0}.tag{padding:9px 13px;border-radius:11px;margin:6px 0}progress{width:100%;accent-color:#079473}form{display:flex;flex-wrap:wrap;align-items:end;gap:10px}label{flex:1;min-width:120px}label>*{width:100%;display:block;color:var(--ink)}textarea{width:100%;resize:vertical}#notice{position:sticky;top:8px;z-index:5;background:var(--ink);color:var(--paper);border-radius:12px}#notice:not(:empty){padding:11px}main{animation:show .3s}@keyframes show{from{opacity:.5}}@media(max-width:780px){.grid{display:block}.stats{grid-template-columns:1fr 1fr;gap:8px}body{padding:14px}article{padding:15px}nav button{padding:8px}}
 </style>
-<script src="charts.js"></script><div id=notice role=status></div><div class=tag>Interactive demo · Refresh to reset. Voice, Gemini and accounts require the <a href="https://github.com/233068-del/BudgetPilot">Python app</a>.</div><main id=root></main><dialog id=review aria-label="Confirm changes"></dialog>
+<div id=notice role=status></div><div class=tag>Interactive demo · Refresh to reset. Voice, Gemini and accounts require the <a href="https://github.com/233068-del/BudgetPilot">Python app</a>.</div><main id=root></main><dialog id=review aria-label="Confirm changes"></dialog>
 <script>
 const $=id=>document.getElementById(id), esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
 let pendingPrompt='',data,s,t,b,page='Overview',busy=false,rec,historyRows=[],lastPlan
@@ -100,6 +100,16 @@ function filterRows(){$('rows').innerHTML=rows(sorted().filter(e=>(!$('cat').val
 function sorted(){return [...s.expenses].sort((a,c)=>c.date.localeCompare(a.date)||c.id-a.id)}
 function meter(k,v,max){return row(k,fmt(v)+' / '+fmt(max))+'<progress aria-label="'+k+'" value="'+v+'" max="'+(max||1)+'"></progress>'}
 function chart(trend){
+ if(!window.Plotly){
+ let el=$('plot')
+ el.textContent='Loading chart...'
+ let script=document.createElement('script')
+ script.src='https://cdn.jsdelivr.net/gh/233068-del/BudgetPilot@969c7cb/docs/charts.js'
+ script.onload=()=>{if(el===$('plot'))chart(trend)}
+ script.onerror=()=>{el.textContent='Chart unavailable'}
+ document.head.appendChild(script)
+ return
+ }
  let o=trend?t.trend:t.categories,keys=Object.keys(o).sort(),values=keys.map(k=>o[k]/100)
  if(!keys.length){$('plot').textContent='Add an expense to start your chart.';return}
  Plotly.newPlot('plot',[trend?{type:'bar',x:keys,y:values,marker:{color:'#16a581'}}:{type:'pie',hole:.7,labels:keys,values,marker:{colors:['#08836d','#efb865','#6dcdb4','#9e91cd','#668fac','#de8671','#aaa']},textinfo:'none'}],{height:235,margin:{t:8,l:45,b:32,r:15},paper_bgcolor:'transparent',plot_bgcolor:'transparent',font:{color:getComputedStyle(document.body).color}},{responsive:true,displayModeBar:false})
