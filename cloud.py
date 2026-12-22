@@ -6,11 +6,17 @@ from app import app,request,session,create_database,knowledge
 from flask import redirect
 from waitress import serve
 
+required=["DEMO_PASS","SESSION_SECRET","DATABASE_URL","GEMINI_API_KEY"]
+missing=[key for key in required if not os.getenv(key,"").strip()]
+if missing:
+    raise RuntimeError("Missing service variables: "+", ".join(missing))
 password=os.environ["DEMO_PASS"]
 if len(password)<12:raise RuntimeError("Use a longer DEMO_PASS")
-host=os.getenv("RENDER_EXTERNAL_HOSTNAME","localhost")
+hosts=["localhost","127.0.0.1","healthcheck.railway.app"]
+for key in ("RENDER_EXTERNAL_HOSTNAME","RAILWAY_PUBLIC_DOMAIN","RAILWAY_PRIVATE_DOMAIN","PILOT_PUBLIC_HOST"):
+    if os.getenv(key):hosts.append(os.environ[key].strip())
 app.config.update(SECRET_KEY=os.environ["SESSION_SECRET"],SESSION_COOKIE_SECURE=True,
-                  TRUSTED_HOSTS=[host,"localhost","127.0.0.1"])
+                  TRUSTED_HOSTS=hosts)
 recent=deque()
 lock=threading.Lock()
 
@@ -42,7 +48,10 @@ def headers(response):
     response.headers.update({"Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY","X-Robots-Tag":"noindex"})
     return response
 if __name__=="__main__":
+    print("Initializing PostgreSQL and LangGraph",flush=True)
     create_database()
+    print("Indexing lessons",flush=True)
     knowledge.seed()
+    print("Starting HTTP server on configured PORT",flush=True)
     serve(app,host="0.0.0.0",port=int(os.environ.get("PORT","10000")),threads=3,max_request_body_size=1100000)
 

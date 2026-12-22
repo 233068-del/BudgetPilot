@@ -1,0 +1,6 @@
+*
+!*.py
+!requirements-cloud.txt
+!index.html
+!LICENSE*
+!Dockerfile
