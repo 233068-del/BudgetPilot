@@ -6,3 +6,6 @@ The original Next.js frontend, Supabase migrations, native wrappers and cloud AI
 
 BudgetPilot is a separate local Python application in the same repository. Its new code supplies the Flask interface, account ledger, approval replay, Gemini tool declarations, voice review workflow, student allowance rules, survival allocations, hypothetical comparisons, alert calculations and evaluation suite. It does not connect to the original Supabase accounts. Wallet transfers, receipt scanning, offline sync and recurring schedules remain upstream features.
 
+
+## BudgetPilot 2.0 additions
+The local edition now adds LangGraph orchestration and checkpoint approval, ONNX MiniLM retrieval over Chroma, ten original student lessons, personal library controls, hybrid answers, graph event timings, Guardian rules, health indicators and retrieval benchmarks. The earlier voice controls now feed the graph. The original SpendWise licenses remain unchanged.

@@ -21,7 +21,7 @@ def create_database():
         CREATE TABLE IF NOT EXISTS activity(
           owner INTEGER, token TEXT, status TEXT, calls TEXT, version INTEGER,
           created TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(owner,token));
-        PRAGMA user_version=1;
+        CREATE TABLE IF NOT EXISTS graph_requests(owner INTEGER,token TEXT,PRIMARY KEY(owner,token));
         """)
 
 def fresh(demo=False):
@@ -36,6 +36,7 @@ def fresh(demo=False):
                 ("Groceries",3900,"Food"),("Lunch",1100,"Food"),("Coffee",350,"Food"),("Printing",200,"Study")]):
             apply(s,"add_expense",dict(name=name,amount=n,category=cat,date=str(today-timedelta(days=min(today.day-1,5-i)))))
         apply(s,"add_expense",dict(name="Last month",amount=9800,category="Other",date=str(today.replace(day=1)-timedelta(days=1))))
+    s.pop("focus",None)
     return s
 
 Category=Literal["Food","Transport","Study","Shopping","Rent","Health","Other"]
@@ -57,17 +58,22 @@ class Plan(Args):
     days:int=Field(ge=1,le=366,strict=True)
     extra_essentials:Money
     cash:Money|None=None
+    savings:Money|None=None
+    essentials:Money|None=None
 class Purchase(Args):
     amount:Money=Field(gt=0)
 class Cut(Args):
     category:Category
     percent:int=Field(gt=0,le=100,strict=True)
+class GoalQuery(Args):
+    target:Money|None=None
 class Profile(Args):
     name:str=Field(min_length=1,max_length=40)
     theme:Literal["Light","Dark"]
     currency:Literal["PKR","USD","INR","GBP"]
     voice:bool
     alerts:bool
+    threshold:int=Field(default=80,ge=50,le=100)
 
 writes=dict(add_expense=Expense,update_expense=Edit,delete_expense=Delete,set_budget=Budget,save_plan=Plan)
 reads=dict(get_balance=Args,get_expenses=Args,survival=Plan,what_if=Purchase,reduce_spending=Cut)
@@ -97,11 +103,15 @@ def summary(s):
     alerts=[]
     for k in ["Allowance",*cats]:
         n=spent if k=="Allowance" else cats[k]
-        if k in b and n*5>=4*b[k] and n:
+        if k in b and n*100>=s.get("threshold",80)*b[k] and n:
             alerts.append(f"{k} · {money(n)} of {money(b[k])} used")
     if free<0: alerts.append("Shortfall after reserves · "+money(-free))
     if saved*(today.day+days-1)<goal*today.day: alerts.append("Savings behind monthly pace")
     prev=trend.get(str(today.replace(day=1)-timedelta(days=1))[:7],0)
+    if prev and spent*100>prev*125:alerts.append("Spending exceeds last month by more than 25%")
+    today_total=sum(e["amount"] for e in s["expenses"] if e["date"]==str(today))
+    if today_total>max(0,free+today_total)//days:alerts.append("Today exceeded the starting daily allowance")
+    if cash<b.get("Upcoming",0):alerts.append("Cash below upcoming bills")
     return dict(month=month,days=days,budget=b,categories=cats,trend=trend,change=spent-prev,
                 spent=spent,remaining=left,balance=cash,free=free,daily=max(0,free)//days,alerts=alerts)
 
@@ -125,9 +135,13 @@ def apply(s,tool,args):
             a["amount"]=cents(a["amount"])
         if tool=="add_expense":
             rows.append(dict(a,id=s["next"]))
+            s.pop("focus_thread",None)
+            s["focus"]=s["next"]
             s["next"]+=1
         elif tool=="update_expense": rows[rows.index(old)]=a
-        else: rows.remove(old)
+        else:
+            rows.remove(old)
+            if s.get("focus")==a["id"]:s.pop("focus",None)
     elif tool=="get_expenses": return s["expenses"][-50:]
     elif tool in ("what_if","reduce_spending"):
         delta=-cents(a["amount"]) if tool=="what_if" else t["categories"].get(a["category"],0)*a["percent"]//100
@@ -135,12 +149,14 @@ def apply(s,tool,args):
         return dict(before=t["free"],change=delta,after=after,daily=max(0,after)//t["days"],shortfall=max(0,-after))
     elif tool in ("survival","save_plan"):
         cash=t["balance"] if a["cash"] is None else cents(a["cash"])
-        reserve=t["balance"]-t["free"]+cents(a["extra_essentials"])
+        essential=(b.get("Upcoming",0) if a["essentials"] is None else cents(a["essentials"]))+cents(a["extra_essentials"])
+        savings=max(0,b.get("Goal",0)-b.get("Saved",0)) if a["savings"] is None else cents(a["savings"])
+        reserve=essential+savings
         pool=max(0,cash-reserve)
         limits={k:max(0,v-t["categories"].get(k,0)) for k,v in b.items() if k in Category.__args__}
         total=sum(limits.values())
         allocations={k:v*pool//max(total,pool,1) for k,v in limits.items()}
-        plan=dict(cash=cash,reserved=reserve,shortfall=max(0,reserve-cash),daily=pool//a["days"],
+        plan=dict(essential=essential,savings=savings,pool=pool,remainder=pool%a["days"],cash=cash,reserved=reserve,shortfall=max(0,reserve-cash),daily=pool//a["days"],
                   days=a["days"],allocations=allocations,unassigned=pool-sum(allocations.values()))
         if tool=="save_plan": s["plan"]=dict(plan,created=str(date.today()))
         return plan

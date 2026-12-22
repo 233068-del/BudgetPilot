@@ -24,3 +24,13 @@ spendwise.db
 .env
 *.sqlite3*
 __pycache__/
+
+.knowledge/
+.venv/
+*.sqlite3*
+.pytest_cache/
+.pilot/
+
+.presentation/
+.invitation
+

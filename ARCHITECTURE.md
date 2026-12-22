@@ -1,24 +1,26 @@
-# Architecture
+# BudgetPilot 2.0 architecture
 
-The browser uses a single HTML document, local Plotly JavaScript and a Flask JSON endpoint. Browser SpeechRecognition requests English dictation. Stop ends capture. Speak retries. The editable transcript follows the same Send action as typed text. Optional speechSynthesis reads a short result. BudgetPilot stores no raw audio. Recognition providers may process it remotely.
+```mermaid
+flowchart TD
+Mic --> Transcript --> Review
+Keyboard --> Review
+Review --> Flask
+Flask --> Session --> Graph
+Graph --> Gemini --> Plan
+Plan --> Preview --> Approval --> Ledger
+Ledger --> SQLite
+Graph --> MiniLM --> Chroma
+SQLite --> Verification --> Response
+Chroma --> Evidence --> Response
+Response --> Dashboard
+Response --> Speech
+```
 
-## One planner and bounded execution
+Browser speech recognition or a short MediaRecorder clip produces editable input. Record with Gemini sends WebM to /transcribe. The model never posts a transaction directly. A reviewed request goes to the same graph as typed text. Speech synthesis is optional.
 
-agent.py builds function declarations from Pydantic models using [Google function calling](https://ai.google.dev/gemini-api/docs/function-calling). Gemini gets one planning turn per request. It can ask for a missing field via clarify. Restate the full request after clarification. Python checks up to ten calls, runs them in order on a private state copy and adds a balance check after writes when needed. The client renders tool results directly. There is no iterative replanning or persistent conversation memory.
+The Python agent uses tool schemas and Pydantic validation. Ledger amounts are integer hundredths. Remaining budget equals allowance minus expenses. Balance also excludes savings already set aside. Free funds exclude upcoming bills and the remaining goal. Divide positive free funds by days including today, rounding down. Survival can replace commitments with explicit scenario totals. What-if changes only a calculation.
 
-* add_expense, update_expense and delete_expense use local IDs. Updates require a full replacement.
-* set_budget replaces a named monthly amount including Goal, Saved or Upcoming.
-* get_expenses returns the last 50 inserted records. get_balance supplies totals, category spending and alerts.
-* survival and save_plan compute an estimate or persist a snapshot. what_if and reduce_spending compare free funds without posting expenses.
-* Profile updates and demo reset are manual controls.
+Budget Guardian checks the configured warning percentage, upcoming bills, savings pace, day spending against the reconstructed day opening limit, and a 25% increase over the previous full month. Insights estimates essential spending by category and shows the range across active days. These are educational indicators.
 
-## Storage and verification
+Implementation details are in LANGGRAPH_WORKFLOW.md, RAG_PIPELINE.md and DATABASE_SCHEMA.md.
 
-ledger.py creates a separate version 1 SQLite schema. accounts holds a unique login, password hash, version and JSON ledger per user. activity stores owner, UUID, timestamp, proposed calls, version and status. A signed HTTP-only SameSite cookie supplies identity. Passwords use Werkzeug hashing. JSON requests require a custom header. Keep this development server on loopback.
-
-A preview stores calls server-side. Approval within ten minutes replays them against the same account version, conditionally updates the version, and compares the stored JSON with the computed result inside one transaction. Cancellation invalidates the token. A duplicate token cannot commit twice. A new request with a new token can repeat an expense. Review proposed dates, IDs and amounts carefully.
-
-Amounts enter as decimal major units and become integer hundredths. Monthly remaining equals allowance less expenses. Balance also deducts savings already set aside. Free funds subtract upcoming costs and the unfinished savings target. Daily guidance floors positive free funds divided by days including today. Survival additionally deducts extra essentials and prorates available money across remaining category limits, leaving excess unassigned. Goals and commitments apply once even for horizons crossing month end. Update upcoming costs manually after paying them.
-
-
-An additional POST /transcribe endpoint accepts short authenticated WebM recordings from MediaRecorder. It forwards audio to Gemini in memory and returns editable text only. Financial tool selection starts separately when the student sends the reviewed command.
