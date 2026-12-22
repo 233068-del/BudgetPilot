@@ -98,3 +98,4 @@ def test_alternate_phrasing():
     assert knowledge.expand_query("How can I distinguish needs from discretionary purchases?").startswith("needs versus wants")
     assert knowledge.expand_query("My income split is 50:30:20").startswith("50/30/20")
     assert knowledge.expand_query("weekly tracking").startswith("budget consistency")
+    assert knowledge.expand_query("What should I cut when funds are tight?").startswith("emergency budgeting")

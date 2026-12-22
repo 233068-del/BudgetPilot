@@ -61,7 +61,7 @@ def expand_query(q):
         (r"\b(?:essential|necessary|necessities|needs?)\b.*\b(?:optional|discretionary|wants?)\b|\boptional\b.*\bessential\b","needs versus wants"),
         (r"\b50\D+30\D+20\b","50/30/20 budgeting rule"),
         (r"\b(?:weekly|daily)\b.*\b(?:habits?|routine|tracking|discipline)\b|\b(?:track|monitor|review)\b.*\bweekly\b","budget consistency"),
-        (r"\b(?:money is short|short on cash|pay first|urgent bills|running out of money)\b","emergency budgeting")]
+        (r"\b(?:money is short|short on cash|pay first|urgent bills|running out of money|(?:cash|funds|money|income) (?:is |are )?(?:low|tight|short|insufficient)|prioriti[sz]e (?:bills|rent|essentials)|cannot afford (?:food|rent)|cash shortage)\b","emergency budgeting")]
     for pattern,topic in concepts:
         if re.search(pattern,q,re.I):return topic+" "+q
     return q
