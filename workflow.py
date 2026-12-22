@@ -129,7 +129,11 @@ def run(db,uid,token,version,s,choose,prompt="",decision=None,expected=None):
     g.add_conditional_edges("Verify",lambda x:"Retrieve" if x["intent"]=="hybrid" else "Respond")
     g.add_edge("Retrieve","Respond")
     g.add_edge("Respond",END)
-    with SqliteSaver.from_conn_string(ledger.DATABASE_NAME+".graph.sqlite3") as cp:
+    if os.getenv("PILOT_CLOUD")=="1":
+        from cloud_store import PostgresSaver,url
+        saver=PostgresSaver.from_conn_string(url())
+    else:saver=SqliteSaver.from_conn_string(ledger.DATABASE_NAME+".graph.sqlite3")
+    with saver as cp:
         graph=g.compile(checkpointer=cp)
         state=graph.get_state(config)
         if decision is None:

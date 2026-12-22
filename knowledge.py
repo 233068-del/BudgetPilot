@@ -31,6 +31,9 @@ def encoder():
     return embed
 @lru_cache(maxsize=24)
 def collection(uid):
+    if os.getenv("PILOT_CLOUD")=="1":
+        from cloud_store import Collection
+        return Collection(uid)
     embed=encoder()
     return client().get_or_create_collection("student_"+str(uid),embedding_function=embed,metadata={"hnsw:space":"cosine"})
 def index(uid,title,pages,force=False):
@@ -42,18 +45,22 @@ def index(uid,title,pages,force=False):
         words=text.split()
         for i in range(0,len(words),112):
             chunks.append((page,title+" | "+" ".join(words[i:i+144])))
-            if i+440>=len(words):break
+            if i+144>=len(words):break
     if not chunks or len(chunks)>60:raise ValueError("Use a shorter text document")
     ids=[h+"-"+str(i) for i in range(len(chunks))]
     meta=[dict(title=title,topic=title,hash=h,document=h,chunk=i,page=p,
         source="Private upload" if uid else "BudgetPilot original lesson",url="",indexed=datetime.now(timezone.utc).isoformat()) for i,(p,t) in enumerate(chunks)]
     col.upsert(ids=ids,documents=[t for p,t in chunks],metadatas=meta)
+@lru_cache(maxsize=1)
 def seed():
     with lock:
         for title,t in NOTES.items():index(0,title,[t])
 def search(uid,q):
     seed()
     k=max(1,min(8,int(os.getenv("PILOT_K","4"))))
+    if os.getenv("PILOT_CLOUD")=="1":
+        from cloud_store import retrieve
+        return retrieve(uid,q,k)
     out=[]
     for owner in ([0,uid] if uid else [0]):
         col=collection(owner)
@@ -98,7 +105,7 @@ def library():
                     for m in data["metadatas"]:m["indexed"]=datetime.now(timezone.utc).isoformat()
                     col.upsert(ids=data["ids"],documents=data["documents"],metadatas=data["metadatas"])
             q=request.form.get("query","")[:500]
-            return dict(docs=listing(uid),hits=search(uid,q) if q else [])
+            return dict(engine="PostgreSQL full-text" if os.getenv("PILOT_CLOUD")=="1" else "ChromaDB · MiniLM L6 v2",docs=listing(uid),hits=search(uid,q) if q else [])
     except Exception:return {"error":"Index unavailable or invalid document. Use text PDF, TXT or MD under 750 KB."},400
 if __name__=="__main__":seed();print(collection(0).count())
 

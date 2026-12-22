@@ -15,3 +15,6 @@ The existing evaluate.py lists 15 tool examples. benchmark.py adds 15 labeled re
 
 ## Follow-up integration checks
 Edge verified the 7,650 purchase projection, saved a survival snapshot, rejected deletion, changed the theme and loaded ten library lessons. A separate HTTP run verified pending approval recovery on reload and the 500 to 550 correction. A private Markdown file was uploaded twice, counted once, hidden from another account, re-embedded and removed. PDF and TXT uploads have not been exercised separately.
+
+## Cloud profile preflight
+Local Windows PostgreSQL integration passed a two-process approval recovery test. Edge on loopback exercised the classroom code, generated audio through live Gemini, approval, persistent balance 14,600, local lesson retrieval, hybrid tool and retrieval routing, and a ten-document library. 30 regression checks passed. No hosted Render or Neon verification is implied.

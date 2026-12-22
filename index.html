@@ -79,7 +79,7 @@ function meter(k,v,max){return row(k,fmt(v)+' / '+fmt(max))+'<progress aria-labe
 function chart(trend){
  let o=trend?t.trend:t.categories,keys=Object.keys(o).sort(),values=keys.map(k=>o[k]/100)
  if(!keys.length){$('plot').textContent='Add an expense to start your chart.';return}
- Plotly.newPlot('plot',[trend?{type:'bar',x:keys,y:values,marker:{color:'#16a581'}}:{type:'pie',hole:.7,labels:keys,values,marker:{colors:['#08836d','#efb865','#6dcdb4','#9e91cd','#668fac','#de8671','#aaa']},textinfo:'none'}],{height:235,margin:{t:8,l:45,b:32,r:15},paper_bgcolor:'transparent',plot_bgcolor:'transparent',font:{color:getComputedStyle(document.body).color}},{responsive:true,displayModeBar:false})
+ if(!window.Plotly){document.getElementById('plot').textContent='Chart service unavailable';return} Plotly.newPlot('plot',[trend?{type:'bar',x:keys,y:values,marker:{color:'#16a581'}}:{type:'pie',hole:.7,labels:keys,values,marker:{colors:['#08836d','#efb865','#6dcdb4','#9e91cd','#668fac','#de8671','#aaa']},textinfo:'none'}],{height:235,margin:{t:8,l:45,b:32,r:15},paper_bgcolor:'transparent',plot_bgcolor:'transparent',font:{color:getComputedStyle(document.body).color}},{responsive:true,displayModeBar:false})
 }
 
 function evidence(items){return items.map((m,i)=>'<details class=tag><summary>['+(i+1)+'] '+esc(m.title)+' · p. '+m.page+' · '+m.score+'</summary><p>'+esc(m.text)+'</p><small>'+esc(m.source)+' · chunk '+m.chunk+'</small></details>').join('')}
@@ -94,7 +94,7 @@ async function library(form,id,action){
  try{
  let d=await (await fetch('/library',{method:'POST',headers:{'X-Pilot':'1'},body:fd})).json()
  if(d.error)throw Error(d.error)
- area.innerHTML=card('ChromaDB · online',d.docs.length+' documents · '+d.docs.reduce((n,m)=>n+m.count,0)+' chunks · MiniLM L6 v2'+(form?.query?evidence(d.hits)||'<p>No relevant evidence.</p>':'')+d.docs.map(m=>'<details class=line><summary>'+esc(m.title)+' · '+m.count+' chunks</summary><small>'+esc(m.source)+' · '+esc(m.indexed)+'<br>'+esc(m.hash)+'</small>'+(m.private?['rebuild','remove'].map(a=>btn(a,"library(null,'"+m.hash+"','"+a+"')")).join(''):'')+'</details>').join(''))
+ area.innerHTML=card(esc(d.engine)+' · online',d.docs.length+' documents · '+d.docs.reduce((n,m)=>n+m.count,0)+' chunks'+(form?.query?evidence(d.hits)||'<p>No relevant evidence.</p>':'')+d.docs.map(m=>'<details class=line><summary>'+esc(m.title)+' · '+m.count+' chunks</summary><small>'+esc(m.source)+' · '+esc(m.indexed)+'<br>'+esc(m.hash)+'</small>'+(m.private?['rebuild','remove'].map(a=>btn(a,"library(null,'"+m.hash+"','"+a+"')")).join(''):'')+'</details>').join(''))
  }catch(e){area.textContent=e.message}
 }
 function health(){

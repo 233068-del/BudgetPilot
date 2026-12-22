@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: budgetpilot-233068
+    runtime: python
+    plan: free
+    buildCommand: python -m pip install -r requirements-cloud.txt
+    startCommand: python cloud.py
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.10"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DEMO_PASS
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

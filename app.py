@@ -49,8 +49,8 @@ def api():
                     uid=row[0]
                 else:
                     if not demo and len(d["password"])<10: raise ValueError("Use at least ten characters")
-                    uid=db.execute("INSERT INTO accounts(login,password,state) VALUES(?,?,?)",
-                        (login,"" if demo else generate_password_hash(d["password"]),json.dumps(fresh(demo)))).lastrowid
+                    uid=db.execute("INSERT INTO accounts(login,password,state) VALUES(?,?,?) RETURNING id",
+                        (login,"" if demo else generate_password_hash(d["password"]),json.dumps(fresh(demo)))).fetchone()[0]
                 invited=session.get("invited",False); session.clear(); session["invited"]=invited
                 session.update(uid=uid,demo=demo)
                 op="state"

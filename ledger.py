@@ -9,10 +9,17 @@ DATABASE_NAME = os.getenv("PILOT_DB","pilot.sqlite3")
 from contextlib import contextmanager,closing
 @contextmanager
 def get_connection():
+    if os.getenv('PILOT_CLOUD')=='1':
+        from cloud_store import connect
+        with connect() as db:yield db
+        return
     with closing(sqlite3.connect(DATABASE_NAME)) as db, db:
         yield db
 
 def create_database():
+    if os.getenv('PILOT_CLOUD')=='1':
+        from cloud_store import schema
+        return schema()
     with get_connection() as connection:
         connection.executescript("""
         CREATE TABLE IF NOT EXISTS accounts(

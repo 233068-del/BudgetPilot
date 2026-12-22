@@ -29,3 +29,6 @@ See [demo](DEMO_GUIDE.md), [architecture](ARCHITECTURE.md), [graph](LANGGRAPH_WO
 
 ## Temporary presentation server
 For an invite-only classroom session, run the configured Python interpreter with presentation.py. It starts Waitress on loopback port 5159 using presentation.sqlite3 and .presentation. Run cloudflared tunnel --url http://127.0.0.1:5159 in a separate terminal. Append /?join= followed by the contents of .invitation to the generated HTTPS address. Share only with intended guests. Anyone with the link can use the configured Gemini quota. Stop both processes after the presentation. Each restart generates a new invitation. Use fictional data only. The docs folder is a separate, limited static preview.
+
+## Cloud deployment
+[Set up the laptop-independent classroom service](CLOUD.md) using render.yaml and external PostgreSQL. The cloud profile uses ranked text retrieval instead of local vector search.
