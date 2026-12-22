@@ -6,6 +6,7 @@ from langgraph.graph import StateGraph,START,END
 from langgraph.types import Command,interrupt
 from langgraph.checkpoint.sqlite import SqliteSaver
 import ledger,knowledge
+import safeguards
 from agent import execute
 from ledger import summary,money,writes
 
@@ -46,7 +47,8 @@ def run(db,uid,token,version,s,choose,prompt="",decision=None,expected=None):
             q+=f" Refer only to expense ID {ref}."
         if re.search(r"^explain |^what is |^how does ",q,re.I) and not re.search(r"\b(my|mine)\b",q,re.I):
             return dict(intent="knowledge",calls=[])
-        calls=choose(q,context)
+        safeguards.check_input(x["objective"])
+        calls=safeguards.validate(x["objective"],choose(q,context),s)
         if "ref" in locals() and any(n in ("update_expense","delete_expense") and a.get("id")!=ref for n,a in calls):
             raise ValueError("Please confirm the expense ID explicitly.")
         if not calls:raise ValueError("Please specify an expense or budgeting question.")
@@ -109,6 +111,7 @@ def run(db,uid,token,version,s,choose,prompt="",decision=None,expected=None):
             try:out=fn(x)
             except ValueError as e:
                 if name=="Plan" and "Gemini unavailable" in str(e) and not x.get("retries"):
+                    time.sleep(0.6)
                     out=dict(retries=1,error="Gemini unavailable")
                 else:raise
             if name=="Plan" and "calls" in out:out["error"]=""

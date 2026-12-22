@@ -32,3 +32,9 @@ For an invite-only classroom session, run the configured Python interpreter with
 
 ## Cloud deployment
 [Set up the laptop-independent classroom service](CLOUD.md) using render.yaml and external PostgreSQL. The cloud profile uses ranked text retrieval instead of local vector search.
+
+## Classroom accuracy update
+
+Use digits for each amount, including spoken transcripts. Check the edited text before sending. An expense amount must appear in the request and each price can be used once. The interpreter can still misunderstand quantities and categories, so review proposals. Calendar reporting uses Pakistan time (UTC+5). Historical entries are unchanged. Timeouts and transient Gemini errors receive bounded retries before any writes. A failed request may need manual entry.
+
+The library expands vocabulary for recurring budgeting topics. Both retrieval engines use the same topic vocabulary. The 15 labeled queries used to tune ranking are regression checks, not an independent accuracy estimate.

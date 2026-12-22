@@ -55,9 +55,11 @@ def retrieve(uid,q,k):
           SELECT to_tsquery('english',string_agg(quote_literal(word),' | ')) AS query
           FROM unnest(tsvector_to_array(to_tsvector('english',%s))) word
           WHERE word NOT IN ('help','explain','tell','suggest','month','analyz','financi','budgetpilot'))
-          SELECT meta,body,ts_rank_cd(setweight(to_tsvector('english',meta->>'title'),'A') ||
+          SELECT meta,body,
+          CASE WHEN lower(%s) LIKE lower(meta->>'title') || ' %%' AND owner=0 THEN 5 ELSE 0 END +
+          ts_rank_cd(setweight(to_tsvector('english',meta->>'title'),'A') ||
           to_tsvector('english',body),query) AS score FROM lessons,terms
           WHERE owner IN (0,%s) AND to_tsvector('english',body) @@ query
-          ORDER BY score DESC,chunk LIMIT %s""",(q,uid,k)).fetchall()
+          ORDER BY score DESC,chunk LIMIT %s""",(q,q,uid,k)).fetchall()
         return [dict(m,text=t,score=round(float(score),4)) for m,t,score in rows]
 

@@ -1,9 +1,10 @@
 import os,unittest,tempfile,uuid,sqlite3
 from unittest.mock import patch
 import app,ledger,agent
+from safeguards import pakistan_today
 from datetime import date
 
-expense=dict(name="Tea",amount="2.05",category="Food",date=str(date.today()))
+expense=dict(name="Tea",amount="2.05",category="Food",date=str(pakistan_today()))
 class Tests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
@@ -74,12 +75,12 @@ class Tests(unittest.TestCase):
             self.assertIn("error",self.post("agent",prompt=" ") )
     def test_multi(self):
         with patch("app.choose",return_value=[["add_expense",expense],["add_expense",dict(expense,name="Bus")],["get_balance",{}]]):
-            r=self.post("agent",prompt="two expenses")
+            r=self.post("agent",prompt="add 2.05 for tea and 2.05 for bus")
             self.assertEqual(r["status"],"pending")
             self.assertEqual(self.post("approve",token=r["token"])["summary"]["balance"],1484590)
     def test_atomic(self):
         with patch("app.choose",return_value=[["add_expense",expense],["delete_expense",{"id":9000}]]):
-            self.assertIn("error",self.post("agent",prompt="bad batch"))
+            self.assertIn("error",self.post("agent",prompt="add 2.05 for tea then delete ID 9000"))
             self.assertEqual(self.post("state")["state"],self.d["state"])
 
     def test_import(self):
@@ -87,7 +88,7 @@ class Tests(unittest.TestCase):
         path=self.tmp.name+"/legacy.db"
         with patch.object(legacy_db,"DATABASE_NAME",path):
             legacy_db.create_database()
-            legacy_db.add_expense("Tea",2.05,"Food",str(date.today()),"test")
+            legacy_db.add_expense("Tea",2.05,"Food",str(pakistan_today()),"test")
             self.assertEqual(import_spendwise.convert(path)["expenses"][0]["amount"],205)
 
     def test_audio_session(self):

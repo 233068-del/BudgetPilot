@@ -55,7 +55,19 @@ def index(uid,title,pages,force=False):
 def seed():
     with lock:
         for title,t in NOTES.items():index(0,title,[t])
+def expand_query(q):
+    # Link common student vocabulary to concepts in the library.
+    concepts=[
+        (r"\b(?:essential|necessary|necessities|needs?)\b.*\b(?:optional|discretionary|wants?)\b|\boptional\b.*\bessential\b","needs versus wants"),
+        (r"\b50\D+30\D+20\b","50/30/20 budgeting rule"),
+        (r"\b(?:weekly|daily)\b.*\b(?:habits?|routine|tracking|discipline)\b|\b(?:track|monitor|review)\b.*\bweekly\b","budget consistency"),
+        (r"\b(?:money is short|short on cash|pay first|urgent bills|running out of money)\b","emergency budgeting")]
+    for pattern,topic in concepts:
+        if re.search(pattern,q,re.I):return topic+" "+q
+    return q
+
 def search(uid,q):
+    q=expand_query(q)
     seed()
     k=max(1,min(8,int(os.getenv("PILOT_K","4"))))
     if os.getenv("PILOT_CLOUD")=="1":

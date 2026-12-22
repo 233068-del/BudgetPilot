@@ -1,4 +1,5 @@
 import os,json,secrets,sqlite3,uuid
+from safeguards import pakistan_today
 from datetime import date
 from flask import Flask,request,session,jsonify,send_file,Response
 from werkzeug.security import generate_password_hash,check_password_hash
@@ -106,7 +107,7 @@ def api():
                     trace=execute(json.loads(raw),json.loads(pending[1]))
                     status="pending"
             return jsonify(signed=True,state=s,summary=summary(s),version=v,token=token,status=status,
-                trace=trace,events=flow.get("events",[]),answer=flow.get("answer",""),sources=flow.get("evidence",[]),intent=flow.get("intent",""),demo=session["demo"],today=str(date.today()),ai=bool(os.getenv("GEMINI_API_KEY")))
+                trace=trace,events=flow.get("events",[]),answer=flow.get("answer",""),sources=flow.get("evidence",[]),intent=flow.get("intent",""),demo=session["demo"],today=str(pakistan_today()),ai=bool(os.getenv("GEMINI_API_KEY")))
     except sqlite3.IntegrityError: return {"error":"Duplicate request or login already used"},409
     except sqlite3.Error: return {"error":"Storage unavailable. Check disk space and reload."},503
     except (ValueError,KeyError,TypeError,AttributeError,OverflowError) as exc:

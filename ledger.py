@@ -1,5 +1,6 @@
 """BudgetPilot local ledger, adapted from SpendWise v1.1 db.py."""
 import sqlite3, calendar, os
+from safeguards import pakistan_today
 from datetime import date, timedelta
 from decimal import Decimal
 from pydantic import BaseModel, Field, ConfigDict, TypeAdapter
@@ -32,7 +33,7 @@ def create_database():
         """)
 
 def fresh(demo=False):
-    today=date.today()
+    today=pakistan_today()
     m=str(today)[:7]
     s=dict(name="Amina" if demo else "Student",currency="PKR",theme="Light",voice=False,
            alerts=True,months={},expenses=[],next=1)
@@ -88,7 +89,7 @@ def cents(v): return int(v*100)
 def money(n): return format(Decimal(n)/100,",.2f")
 
 def summary(s):
-    today=date.today()
+    today=pakistan_today()
     month=str(today)[:7]
     days=calendar.monthrange(today.year,today.month)[1]-today.day+1
     b=s["months"].get(month,{})
@@ -138,7 +139,7 @@ def apply(s,tool,args):
             if not old: raise ValueError("Expense unavailable")
         if tool!="delete_expense":
             d=date.fromisoformat(a["date"])
-            if str(d)!=a["date"] or d>date.today(): raise ValueError("Choose a valid date through today")
+            if str(d)!=a["date"] or d>pakistan_today(): raise ValueError("Choose a valid date through today")
             a["amount"]=cents(a["amount"])
         if tool=="add_expense":
             rows.append(dict(a,id=s["next"]))
@@ -165,7 +166,7 @@ def apply(s,tool,args):
         allocations={k:v*pool//max(total,pool,1) for k,v in limits.items()}
         plan=dict(essential=essential,savings=savings,pool=pool,remainder=pool%a["days"],cash=cash,reserved=reserve,shortfall=max(0,reserve-cash),daily=pool//a["days"],
                   days=a["days"],allocations=allocations,unassigned=pool-sum(allocations.values()))
-        if tool=="save_plan": s["plan"]=dict(plan,created=str(date.today()))
+        if tool=="save_plan": s["plan"]=dict(plan,created=str(pakistan_today()))
         return plan
     return summary(s)
 
