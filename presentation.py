@@ -7,7 +7,7 @@ from pathlib import Path
 os.environ.setdefault("PILOT_PORT","5159")
 invite=secrets.token_urlsafe(24)
 Path(".invitation").write_text(invite)
-app.config.update(TRUSTED_HOSTS=[".trycloudflare.com","127.0.0.1"],SESSION_COOKIE_SECURE=True)
+app.config.update(TRUSTED_HOSTS=[".trycloudflare.com",".app.lhr.life","127.0.0.1"],SESSION_COOKIE_SECURE=True)
 hits=collections.deque()
 lock=threading.Lock()
 @app.before_request
@@ -30,4 +30,5 @@ def secure(response):
 create_database()
 import knowledge; knowledge.seed()
 serve(app,host="127.0.0.1",port=5159,max_request_body_size=1100000)
+
 
